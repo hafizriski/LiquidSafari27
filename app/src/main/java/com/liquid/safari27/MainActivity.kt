@@ -1,147 +1,308 @@
 package com.liquid.safari27
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Outline
+import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.webkit.*
+import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
-import android.net.Uri
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import eightbitlab.com.blurview.BlurTarget
+import eightbitlab.com.blurview.BlurView
 
 class MainActivity : AppCompatActivity() {
+    private data class BrowserTab(val id: Int, val view: WebView, var title: String = "Tab baru")
 
-    private lateinit var webView: WebView
-    private lateinit var etUrl: EditText
-    private lateinit var progressBar: ProgressBar
-    private lateinit var topPill: LinearLayout
-    private lateinit var bottomBar: LinearLayout
-    private lateinit var btnBack: ImageButton
-    private lateinit var btnBackBottom: ImageButton
-    private lateinit var btnForward: ImageButton
-    private lateinit var btnReload: ImageButton
-    private lateinit var btnTabs: ImageButton
-    private lateinit var btnMore: ImageButton
-    private lateinit var btnNewTab: ImageButton
+    private lateinit var root: View
+    private lateinit var target: BlurTarget
+    private lateinit var webContainer: FrameLayout
+    private lateinit var topGlass: BlurView
+    private lateinit var bottomGlass: BlurView
+    private lateinit var address: EditText
+    private lateinit var progress: ProgressBar
+    private lateinit var backTop: ImageButton
+    private lateinit var backBottom: ImageButton
+    private lateinit var forward: ImageButton
 
-    private val HOME_URL = "https://www.google.com"
-    private var lastScrollY = 0
+    private val tabs = mutableListOf<BrowserTab>()
+    private var nextTabId = 1
+    private var activeTab: BrowserTab? = null
+    private val homeUrl = "https://www.google.com/"
+    private var addressWasEdited = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility = 0
         setContentView(R.layout.activity_main)
 
-        webView = findViewById(R.id.webView)
-        etUrl = findViewById(R.id.etUrl)
-        progressBar = findViewById(R.id.progressBar)
-        topPill = findViewById(R.id.topPill)
-        bottomBar = findViewById(R.id.bottomBar)
-        btnBack = findViewById(R.id.btnBack)
-        btnBackBottom = findViewById(R.id.btnBackBottom)
-        btnForward = findViewById(R.id.btnForward)
-        btnReload = findViewById(R.id.btnReload)
-        btnTabs = findViewById(R.id.btnTabs)
-        btnMore = findViewById(R.id.btnMore)
-        btnNewTab = findViewById(R.id.btnNewTab)
+        root = findViewById(R.id.root)
+        target = findViewById(R.id.blurTarget)
+        webContainer = findViewById(R.id.webContainer)
+        topGlass = findViewById(R.id.topGlass)
+        bottomGlass = findViewById(R.id.bottomGlass)
+        address = findViewById(R.id.etUrl)
+        progress = findViewById(R.id.progressBar)
+        backTop = findViewById(R.id.btnBack)
+        backBottom = findViewById(R.id.btnBackBottom)
+        forward = findViewById(R.id.btnForward)
 
-        setupWebView()
-        setupUI()
-        webView.loadUrl(HOME_URL)
+        setupInsets()
+        setupGlass()
+        setupControls()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val current = activeTab?.view
+                if (current?.canGoBack() == true) current.goBack() else if (tabs.size > 1) closeActiveTab() else finish()
+            }
+        })
+
+        createTab(homeUrl)
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        val s = webView.settings
-        s.javaScriptEnabled = true
-        s.domStorageEnabled = true
-        s.databaseEnabled = true
-        s.loadWithOverviewMode = true
-        s.useWideViewPort = true
-        s.builtInZoomControls = true
-        s.displayZoomControls = false
-        s.mediaPlaybackRequiresUserGesture = false
-        s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        s.cacheMode = WebSettings.LOAD_DEFAULT
-
-        // 关键：让 WebView 背景透明，玻璃才能透出网页内容
-        webView.setBackgroundColor(0x00000000)
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                progressBar.visibility = View.VISIBLE
-                etUrl.setText(url)
-                updateNav()
-            }
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                progressBar.visibility = View.GONE
-                updateNav()
-            }
+    private fun setupInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val topParams = topGlass.layoutParams as FrameLayout.LayoutParams
+            topParams.topMargin = bars.top + dp(9)
+            topGlass.layoutParams = topParams
+            val bottomParams = bottomGlass.layoutParams as FrameLayout.LayoutParams
+            bottomParams.bottomMargin = maxOf(bars.bottom, ime.bottom) + dp(12)
+            bottomGlass.layoutParams = bottomParams
+            val progressParams = progress.layoutParams as FrameLayout.LayoutParams
+            progressParams.topMargin = bars.top + dp(72)
+            progress.layoutParams = progressParams
+            windowInsets
         }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                super.onProgressChanged(view, newProgress)
-                progressBar.progress = newProgress
-                if (newProgress == 100) progressBar.visibility = View.GONE
-            }
-        }
+        ViewCompat.requestApplyInsets(root)
     }
 
-    private fun setupUI() {
-        btnBack.setOnClickListener { if (webView.canGoBack()) webView.goBack() }
-        btnBackBottom.setOnClickListener { if (webView.canGoBack()) webView.goBack() }
-        btnForward.setOnClickListener { if (webView.canGoForward()) webView.goForward() }
-        btnReload.setOnClickListener { webView.reload() }
+    private fun setupGlass() {
+        val radius = dp(22).toFloat()
+        topGlass.setupWith(target).setBlurRadius(radius).setOverlayColor(Color.argb(82, 18, 25, 39))
+        bottomGlass.setupWith(target).setBlurRadius(radius).setOverlayColor(Color.argb(92, 15, 22, 36))
+        val outline = object : ViewOutlineProviderCompat() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(30).toFloat())
+            }
+        }
+        topGlass.outlineProvider = outline
+        bottomGlass.outlineProvider = outline
+        topGlass.clipToOutline = true
+        bottomGlass.clipToOutline = true
+    }
 
-        btnTabs.setOnClickListener { /* 标签页网格 — 可扩展为 ViewPager2 + 玻璃卡片 */ }
+    private abstract class ViewOutlineProviderCompat : android.view.ViewOutlineProvider()
 
-        btnMore.setOnClickListener { showMoreMenu() }
+    private fun setupControls() {
+        backTop.setOnClickListener { goBack() }
+        backBottom = findViewById(R.id.btnBackBottom)
+        backBottom.setOnClickListener { goBack() }
+        forward.setOnClickListener { activeTab?.view?.let { if (it.canGoForward()) it.goForward() } }
+        findViewById<ImageButton>(R.id.btnReload).setOnClickListener { activeTab?.view?.reload() }
+        findViewById<ImageButton>(R.id.btnTabs).setOnClickListener { showTabs() }
+        findViewById<ImageButton>(R.id.btnMore).setOnClickListener { showMoreMenu(it) }
+        findViewById<ImageButton>(R.id.btnNewTab).setOnClickListener { createTab(homeUrl) }
 
-        btnNewTab.setOnClickListener { webView.loadUrl(HOME_URL) }
-
-        etUrl.setOnEditorActionListener { _, actionId, event ->
-            if (actionId == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                navigate(etUrl.text.toString().trim())
-                etUrl.clearFocus()
+        address.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                addressWasEdited = true
+                address.post { address.selectAll() }
+            } else addressWasEdited = false
+        }
+        address.setOnEditorActionListener { _, actionId, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event?.action == KeyEvent.ACTION_UP
+            if (actionId == EditorInfo.IME_ACTION_GO || enter) {
+                navigate(address.text.toString())
+                address.clearFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(address.windowToken, 0)
                 true
             } else false
         }
     }
 
-    private fun navigate(input: String) {
-        if (input.isEmpty()) return
-        val url = when {
-            input.startsWith("http://") || input.startsWith("https://") -> input
-            input.contains(".") && !input.contains(" ") -> "https://$input"
-            else -> "https://www.google.com/search?q=${Uri.encode(input)}"
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createTab(initialUrl: String) {
+        val web = WebView(this)
+        web.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        web.setBackgroundColor(Color.rgb(8, 11, 18))
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            cacheMode = WebSettings.LOAD_DEFAULT
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            allowFileAccess = false
+            allowContentAccess = false
+            if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
-        webView.loadUrl(url)
+        CookieManager.getInstance().setAcceptCookie(true)
+        val tab = BrowserTab(nextTabId++, web)
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                progress.visibility = View.VISIBLE
+                progress.progress = 0
+                if (activeTab === tab && !address.hasFocus()) address.setText(url.orEmpty())
+                updateNavigation()
+            }
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (activeTab === tab && !address.hasFocus()) address.setText(url.orEmpty())
+                progress.visibility = View.GONE
+                updateNavigation()
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (activeTab === tab) {
+                    progress.progress = newProgress
+                    progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                }
+            }
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                tab.title = title?.takeIf { it.isNotBlank() } ?: "Tab ${tab.id}"
+            }
+        }
+        tabs.add(tab)
+        webContainer.addView(web)
+        activateTab(tab)
+        web.loadUrl(initialUrl)
     }
 
-    private fun updateNav() {
-        btnBack.alpha = if (webView.canGoBack()) 1f else 0.3f
-        btnBackBottom.alpha = if (webView.canGoBack()) 1f else 0.3f
-        btnForward.alpha = if (webView.canGoForward()) 1f else 0.3f
+    private fun activateTab(tab: BrowserTab) {
+        activeTab = tab
+        tabs.forEach { it.view.visibility = if (it === tab) View.VISIBLE else View.GONE }
+        address.setText(tab.view.url.orEmpty())
+        progress.visibility = View.GONE
+        updateNavigation()
     }
 
-    private fun showMoreMenu() {
-        // 这里可以换成 BottomSheetDialog，每一行也是玻璃材质
-        val intent = Intent(Intent.ACTION_SEND)
-        intent.type = "text/plain"
-        intent.putExtra(Intent.EXTRA_TEXT, webView.url)
-        startActivity(Intent.createChooser(intent, "Bagikan URL"))
+    private fun showTabs() {
+        if (tabs.isEmpty()) return
+        val labels = tabs.mapIndexed { index, tab ->
+            val current = if (tab === activeTab) " ✓" else ""
+            "${index + 1}. ${tab.title.ifBlank { "Tab ${tab.id}" }}$current\n${tab.view.url.orEmpty()}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Tab terbuka (${tabs.size})")
+            .setItems(labels) { _, which -> activateTab(tabs[which]) }
+            .setPositiveButton("Tab baru") { _, _ -> createTab(homeUrl) }
+            .setNegativeButton("Tutup tab aktif") { _, _ -> closeActiveTab() }
+            .show()
     }
 
-    override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    private fun closeActiveTab() {
+        val tab = activeTab ?: return
+        if (tabs.size <= 1) {
+            tab.view.loadUrl(homeUrl)
+            return
+        }
+        val index = tabs.indexOf(tab)
+        tabs.remove(tab)
+        webContainer.removeView(tab.view)
+        tab.view.stopLoading()
+        tab.view.loadUrl("about:blank")
+        tab.view.clearHistory()
+        tab.view.removeAllViews()
+        tab.view.destroy()
+        activateTab(tabs[(index - 1).coerceAtLeast(0)])
+    }
+
+    private fun showMoreMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add("Beranda").setOnMenuItemClickListener { activeTab?.view?.loadUrl(homeUrl); true }
+        popup.menu.add("Bagikan halaman").setOnMenuItemClickListener {
+            val url = activeTab?.view?.url.orEmpty()
+            if (url.isNotBlank()) {
+                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, url) }
+                startActivity(Intent.createChooser(send, "Bagikan halaman"))
+            }
+            true
+        }
+        popup.menu.add("Salin alamat").setOnMenuItemClickListener {
+            val url = activeTab?.view?.url.orEmpty()
+            if (url.isNotBlank()) {
+                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("URL", url))
+                Toast.makeText(this, "Alamat disalin", Toast.LENGTH_SHORT).show()
+            }
+            true
+        }
+        popup.menu.add("Tutup tab aktif").setOnMenuItemClickListener { closeActiveTab(); true }
+        popup.show()
+    }
+
+    private fun navigate(raw: String) {
+        val input = raw.trim()
+        if (input.isEmpty()) return
+        val destination = when {
+            input.startsWith("https://", true) || input.startsWith("http://", true) -> input
+            input.contains(' ') || !input.contains('.') -> "https://www.google.com/search?q=${Uri.encode(input)}"
+            else -> "https://$input"
+        }
+        activeTab?.view?.loadUrl(destination)
+    }
+
+    private fun goBack() {
+        activeTab?.view?.let { if (it.canGoBack()) it.goBack() }
+    }
+
+    private fun updateNavigation() {
+        val current = activeTab?.view
+        backTop.alpha = if (current?.canGoBack() == true) 1f else 0.35f
+        backBottom.alpha = backTop.alpha
+        forward.alpha = if (current?.canGoForward() == true) 1f else 0.35f
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    override fun onDestroy() {
+        tabs.forEach { tab ->
+            (tab.view.parent as? ViewGroup)?.removeView(tab.view)
+            tab.view.stopLoading()
+            tab.view.destroy()
+        }
+        tabs.clear()
+        super.onDestroy()
     }
 }

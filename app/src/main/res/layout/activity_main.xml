@@ -1,133 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="#080B12">
 
-    <!-- WebView 全屏，页面内容从工具栏下方透出 -->
-    <WebView
-        android:id="@+id/webView"
+    <eightbitlab.com.blurview.BlurTarget
+        android:id="@+id/blurTarget"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+        <FrameLayout
+            android:id="@+id/webContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </eightbitlab.com.blurview.BlurTarget>
 
-    <!-- ====== 顶部悬浮胶囊（Liquid Glass Regular） ====== -->
-    <LinearLayout
-        android:id="@+id/topPill"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="12dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:background="@drawable/liquid_pill_regular"
-        android:elevation="12dp">
-
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_media_previous"
-            android:tint="#FFFFFF"
-            android:contentDescription="Kembali" />
-
-        <EditText
-            android:id="@+id/etUrl"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:background="@null"
-            android:hint="Cari atau ketik URL"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#99FFFFFF"
-            android:textSize="14sp"
-            android:singleLine="true"
-            android:imeOptions="actionGo"
-            android:inputType="textUri"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp" />
-
-        <ImageButton
-            android:id="@+id/btnReload"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_popup_sync"
-            android:tint="#FFFFFF"
-            android:contentDescription="Muat ulang" />
-    </LinearLayout>
-
-    <!-- ====== 底部浮动工具条（Liquid Glass Clear，更透明） ====== -->
-    <LinearLayout
-        android:id="@+id/bottomBar"
-        android:layout_width="wrap_content"
-        android:layout_height="64dp"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="20dp"
-        android:orientation="horizontal"
-        android:gravity="center"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:background="@drawable/liquid_pill_clear"
-        android:elevation="16dp">
-
-        <ImageButton
-            android:id="@+id/btnBackBottom"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_media_previous"
-            android:tint="#FFFFFF"
-            android:contentDescription="Kembali" />
-
-        <ImageButton
-            android:id="@+id/btnForward"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_media_next"
-            android:tint="#FFFFFF"
-            android:contentDescription="Maju" />
-
-        <ImageButton
-            android:id="@+id/btnTabs"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_sort_by_size"
-            android:tint="#FFFFFF"
-            android:contentDescription="Tab" />
-
-        <ImageButton
-            android:id="@+id/btnMore"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_more"
-            android:tint="#FFFFFF"
-            android:contentDescription="Lainnya" />
-
-        <ImageButton
-            android:id="@+id/btnNewTab"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_input_add"
-            android:tint="#4FC3F7"
-            android:contentDescription="Tab baru" />
-    </LinearLayout>
-
-    <!-- 进度条 -->
     <ProgressBar
         android:id="@+id/progressBar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="2dp"
-        android:layout_marginTop="68dp"
-        android:progressTint="#4FC3F7"
+        android:layout_gravity="top"
+        android:progress="0"
+        android:progressTint="#8EDBFF"
+        android:progressBackgroundTint="#22000000"
         android:visibility="gone" />
+
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/topGlass"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_gravity="top"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/glass_surface"
+        android:elevation="12dp"
+        android:clipToOutline="true">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp">
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_arrow_back"
+                android:contentDescription="Kembali" />
+            <EditText
+                android:id="@+id/etUrl"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:singleLine="true"
+                android:inputType="textUri"
+                android:imeOptions="actionGo"
+                android:hint="Cari atau ketik alamat"
+                android:textColor="#FFFFFFFF"
+                android:textColorHint="#B8FFFFFF"
+                android:textSize="14sp"
+                android:selectAllOnFocus="true"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
+            <ImageButton
+                android:id="@+id/btnReload"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_refresh"
+                android:contentDescription="Muat ulang" />
+        </LinearLayout>
+    </eightbitlab.com.blurview.BlurView>
+
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/bottomGlass"
+        android:layout_width="wrap_content"
+        android:layout_height="64dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/glass_surface"
+        android:elevation="16dp"
+        android:clipToOutline="true">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp">
+            <ImageButton
+                android:id="@+id/btnBackBottom"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_arrow_back"
+                android:contentDescription="Kembali" />
+            <ImageButton
+                android:id="@+id/btnForward"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_arrow_forward"
+                android:contentDescription="Maju" />
+            <ImageButton
+                android:id="@+id/btnTabs"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_tabs"
+                android:contentDescription="Daftar tab" />
+            <ImageButton
+                android:id="@+id/btnMore"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_more"
+                android:contentDescription="Menu lainnya" />
+            <ImageButton
+                android:id="@+id/btnNewTab"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_add"
+                android:contentDescription="Tab baru" />
+        </LinearLayout>
+    </eightbitlab.com.blurview.BlurView>
 </FrameLayout>
